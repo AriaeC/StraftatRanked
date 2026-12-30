@@ -1,0 +1,61 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "build",
+                "."
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "launch STRAFTAT",
+            "type": "shell",
+            "command": "setsid -f xdg-open 'steam://rungameid/2386720' >/dev/null 2>&1",
+            "windows": {
+                "command": "Start-Process 'steam://rungameid/2386720'"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "BepInEx logs",
+            "type": "shell",
+            "command": "tail -n 0 -F \"$(dotnet msbuild -getProperty:DllPath)/../../BepInEx/LogOutput.log\"",
+            "windows": {
+                "command": "echo Watch ingame console"
+            },
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "panel": "dedicated",
+                "reveal": "always",
+                "clear": true
+            },
+            "runOptions": {
+                "instancePolicy": "terminateOldest"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "build and play",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "build",
+                "launch STRAFTAT",
+                "BepInEx logs"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}

@@ -2,8 +2,7 @@
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
-using HeathenEngineering.SteamworksIntegration;
-using HeathenEngineering.SteamworksIntegration.API;
+using Steamworks;
 
 namespace StraftatRanked;
 
@@ -14,6 +13,7 @@ public class Plugin : BaseUnityPlugin
 
     private static readonly Dictionary<ulong, string> patchedNames = new();
     private static readonly Dictionary<ulong, short> eloScores = new();
+    private static bool firstmessage = false;
 
     private void Awake()
     {
@@ -38,7 +38,7 @@ public class Plugin : BaseUnityPlugin
         }
 
         string newName = $"{item.PlayerName} ({eloScores[steamId]})";
-        Logger.LogDebug($"Replaced {item.PlayerName} with : {newName}");
+        Logger.LogInfo($"Replaced {item.PlayerName} with \"{newName}\"");
         patchedNames.Add(steamId, newName);
     }
 
@@ -52,21 +52,38 @@ public class Plugin : BaseUnityPlugin
         var steamId = lobby.localSteamUser.AccountId.m_AccountID;
         var elo = eloScores.TryGetValue(steamId, out var e) ? e : 1000;
         lobby.lobbyName = $"Ranked 1v1 ({elo})";
-        Logger.LogDebug($"New lobby name : {lobby.lobbyName}");
+        Logger.LogInfo($"New lobby name \"{lobby.lobbyName}\"");
+
     }
 
     internal static void ConfigureLobby(SteamLobby lobby)
     {
+
         lobby.maxPlayers = 2;
         lobby.UpdatePlayerCountDisplay();
 
-        lobby.SetLobbyType(Steamworks.ELobbyType.k_ELobbyTypePrivate);
+        lobby.SetLobbyType(ELobbyType.k_ELobbyTypePrivate);
         lobby.UpdateLobbyType();
 
         lobby.SetAllowMidMatchJoining(false);
         lobby.SetGamemode(0);
         lobby.UpdateLobbySettingsData();
+    }
 
+    internal static void SetupMainScreen(MenuController controller)
+    {
 
+        if (!SteamLobby.Instance.inSteamLobby)
+        {
+            SteamLobby.Instance.Create();
+        }
+
+        if (!firstmessage)
+        {
+            PauseManager.Instance.WriteOfflineLog("Ranked STRAFTAT by AriaeC");
+            PauseManager.Instance.WriteOfflineLog("Remember the mod is still in developpement");
+            PauseManager.Instance.WriteOfflineLog("You may still find bugs");
+            firstmessage = true;
+        }
     }
 }
