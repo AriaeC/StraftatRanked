@@ -1,7 +1,12 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using HeathenEngineering.SteamworksIntegration;
 using Steamworks;
 using TMPro;
 using UnityEngine;
@@ -12,13 +17,14 @@ namespace StraftatRanked;
 [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
 public class Plugin : BaseUnityPlugin
 {
+    private const byte ROUNDS = 2;
     internal static new ManualLogSource Logger;
     internal static Matchmaking Matchmaking;
 
     private static readonly Dictionary<ulong, string> patchedNames = new();
-    private static readonly Dictionary<ulong, ushort> eloScores = new();
+    internal static readonly Dictionary<ulong, ushort> eloScores = new();
     private static bool firstSetup = false;
-    private static ushort myScore;
+    internal static ushort myScore;
 
     private static GameObject rankedMenu;
     private static TextMeshProUGUI usernameObject;
@@ -29,9 +35,9 @@ public class Plugin : BaseUnityPlugin
     {
         Logger = base.Logger;
         Matchmaking = new Matchmaking(this);
+        new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
 
         Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_NAME} is loaded!");
-        new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
     }
 
     internal static void ReplaceLobbyPlayerName(PlayerListItem item)
@@ -50,20 +56,24 @@ public class Plugin : BaseUnityPlugin
             myScore = 1000;
         }
 
-        string newName = $"{item.PlayerName}\n{eloScores[steamId]}";
+        string newName = $"{item.PlayerName} {GetRankFromElo(eloScores[steamId])}";
         Logger.LogInfo($"Replaced {item.PlayerName} with \"{newName}\"");
         patchedNames.Add(steamId, newName);
     }
 
     internal static void ReplaceChatPlayername(ClientInstance client)
     {
-        usernameObject.text = client.PlayerName.Split(" ")[0];
-        usernameObject.gameObject.SetActive(true);
 
-        scoreObject.text = getScoreTextFrom(client.PlayerSteamID);
-        scoreObject.gameObject.SetActive(true);
+        if (client.PlayerSteamID == patchedNames.Keys.First())
+        {
+            usernameObject.text = client.PlayerName.Split(" ")[0];
+            usernameObject.gameObject.SetActive(true);
 
-        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name.Replace("\n", $" {GetRankFromElo(myScore)} (") + ")" : client.PlayerName;
+            scoreObject.text = getScoreTextFrom(client.PlayerSteamID);
+            scoreObject.gameObject.SetActive(true);
+        }
+
+        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name + $" ({eloScores[client.PlayerSteamID]})" : client.PlayerName;
     }
 
     internal static void ChangeLobbyName(SteamLobby lobby)
@@ -105,7 +115,6 @@ public class Plugin : BaseUnityPlugin
             PauseManager.Instance.WriteOfflineLog("Remember the mod is still in developpement");
             PauseManager.Instance.WriteOfflineLog("You may still find bugs");
 
-
             var menu = Instantiate(new GameObject(), controller.transform);
             menu.name = "--RANKED MENU--";
             menu.transform.SetSiblingIndex(menu.transform.GetSiblingIndex() - 1);
@@ -132,7 +141,7 @@ public class Plugin : BaseUnityPlugin
             cbt.fontSize = 36f;
 
             rankedButton.GetComponentInChildren<Button>().onClick.AddListener(() => Matchmaking.StartSearch(myScore));
-            cancelButton.GetComponentInChildren<Button>().onClick.AddListener(() => Matchmaking.StopSearch());
+            cancelButton.GetComponentInChildren<Button>().onClick.AddListener(Matchmaking.StopSearch);
 
             var textComponent = playerText.GetComponentInChildren<TextMeshProUGUI>();
             usernameObject = textComponent;
@@ -150,19 +159,20 @@ public class Plugin : BaseUnityPlugin
             cancelButton.transform.localPosition = new Vector3(0f, -400f, 0f);
 
             Plugin.cancelButton.SetActive(false);
-
-            SteamLobby.Instance.Create();
+            Matchmaking.runner.StartCoroutine(LobbyCheck());
         }
 
         if (selection.name == "--PLAY MENU--")
         {
-            controller.playMenu.SetActive(false);
+            controller.playMenu.transform.localPosition = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            // controller.playMenu.SetActive(false);
             rankedMenu.SetActive(true);
         }
         else
         {
             rankedMenu.SetActive(false);
         }
+
     }
 
     private static void setupText(TextMeshProUGUI textMesh)
@@ -181,17 +191,105 @@ public class Plugin : BaseUnityPlugin
 
     private static string GetRankFromElo(ushort elo) => elo switch
     {
-        < 450 => "<#C73>I",
-        < 750 => "<#C73>II",
-        < 1000 => "<#C73>III",
-        < 1100 => "<#CCC>IV",
-        < 1250 => "<#CCC>V",
-        < 1450 => "<#CCC>VI",
-        < 1700 => "<#FD0>VII",
-        < 2050 => "<#FD0>VIII",
-        < 2500 => "<#CFF>IX",
+        < 450 => "<color=#C73>I</color>",
+        < 750 => "<color=#C73>II</color>",
+        < 1000 => "<color=#C73>III</color>",
+        < 1100 => "<color=#CCC>IV</color>",
+        < 1250 => "<color=#CCC>V</color>",
+        < 1450 => "<color=#CCC>VI</color>",
+        < 1700 => "<color=#FD0>VII</color>",
+        < 2050 => "<color=#FD0>VIII</color>",
+        < 2500 => "<color=#CFF>IX</color>",
         _ => "<#FFF>X"
     };
 
+    internal static void StartupMatch(SteamLobby instance, MapsManager maps)
+    {
+        if (instance.players.Count > 1 && Matchmaking.search != null)
+        {
+            Matchmaking.runner.StopCoroutine(Matchmaking.search);
+            Matchmaking.search = null;
+            LobbyController.Instance.ReadyPlayer();
+
+            if (instance.lobbyManager.IsPlayerOwner)
+            {
+                GUIUtility.systemCopyBuffer = "H4sIAAAAAAAAA2VSXWvcMBD8K4f6GoqUpE0JJXAfNPQlhFxpCKWIPXt9FidrxUq+1i39712fjromb7sz9szO2L9VgA7VrUoHFyPywhzNooO4iER+8fFNo/WdeXujLpSASd1+U0vGAFa/F2jD4ILVRsb7PmPYIe+t1rJuK2ga8rUL+x7PEAU6gn0iqLeuxgn50uKGuhEo0kbbpc+yrlvICP1PMbMPdM+QUjHdU2j8YJ+F5h8wCPgJqkw8FKc1Mbua2OoPr31fab+T7QHJnnOZGTluK/gFIGJXMsutW+nr0UMlsS5PbDpgti94mJY1U0otOBbocxflbjwpLWvandsoblfj+MguUSjwTN9cT5Ibqlps5Yxy/jOm/NV5D3vRu54nGHWO4FsQupArYKFKmnMdKwiHDkOev3ozxV16j0Mpd2p87V3TpFlDYytPGPudd9VM4L+Y+t8XhSAKyNQn2/ieOEXg2QnGnB79fqHyEMf/MnoYvEtZ/fkL2R11HqsCAAA=";
+                maps.ImportPlaylistFromClipboard();
+                maps.UpdatePlaylists(true);
+                maps.SetActivePlaylist(maps.Playlists.Count - 1);
+                maps.activePlaylistIndex = maps.Playlists.Count - 1;
+                Logger.LogInfo("Created and selected tournament playlist !");
+
+                Matchmaking.runner.StartCoroutine(StartMatch(instance));
+            }
+
+        }
+
+    }
+
+    internal static void ForceParameters(SceneMotor instance)
+    {
+        instance.roundAmount = ROUNDS;
+    }
+
+    internal static void SendResults(VictoryMenu instance)
+    {
+        if (!Matchmaking.matchEnded)
+        {
+
+            foreach (ClientInstance client in ClientInstance.playerInstances.Values)
+            {
+                var team = ScoreManager.Instance.GetTeamId(client.PlayerId);
+                var points = ScoreManager.Instance.GetPoints(team);
+
+                Logger.LogInfo($"Player \"{client.PlayerName}\" => {points}pts");
+                if (patchedNames.Keys.First() == client.PlayerSteamID) continue;
+
+                if (points == ROUNDS)
+                {
+                    Matchmaking.MatchLost(patchedNames.Keys.First(), client.PlayerSteamID);
+                }
+                else
+                {
+                    Matchmaking.MatchWin(patchedNames.Keys.First(), client.PlayerSteamID);
+                }
+            }
+
+            Matchmaking.runner.StartCoroutine(LeaveMatch());
+            Matchmaking.matchEnded = true;
+        }
+    }
+
+    private static IEnumerator LobbyCheck()
+    {
+        while (true)
+        {
+            if (SteamLobby.Instance.CurrentLobbyID != Matchmaking.myLobby.m_SteamID || Matchmaking.myLobby == CSteamID.Nil)
+            {
+                if (Matchmaking.search == null)
+                {
+                    SteamLobby.Instance.Create();
+                }
+            }
+
+            yield return new WaitForSecondsRealtime(1f);
+        }
+    }
+
+    internal static IEnumerator StartMatch(SteamLobby lobby)
+    {
+        yield return new WaitForSecondsRealtime(4f);
+        lobby.startAutomatically = true;
+        lobby.AutomaticStart();
+    }
+
+    internal static IEnumerator LeaveMatch()
+    {
+        yield return new WaitForSecondsRealtime(10f);
+        SteamLobby.Instance.LeaveLobby();
+        MapsManager.Instance.RemovePlaylist(MapsManager.Instance.Playlists.Count - 1);
+        Matchmaking.myLobby = CSteamID.Nil;
+        Matchmaking.matchEnded = false;
+    }
 
 }
