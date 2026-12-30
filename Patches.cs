@@ -1,5 +1,4 @@
 using HarmonyLib;
-using HeathenEngineering.SteamworksIntegration;
 
 namespace StraftatRanked
 {
@@ -29,5 +28,12 @@ namespace StraftatRanked
     class JoinLobbyPatch
     {
         static void Postfix(SteamLobby __instance) => Plugin.ConfigureLobby(__instance);
+    }
+
+    [HarmonyPatch(typeof(MenuController))]
+    [HarmonyPatch(nameof(MenuController.ActivateMenu))]
+    class MainMenuPatch
+    {
+        static void Postfix(MenuController __instance) => Plugin.SetupMainScreen(__instance);
     }
 }

@@ -13,15 +13,18 @@
       https://nuget.samboy.dev/v3/index.json
     </RestoreAdditionalProjectSources>
     <RootNamespace>StraftatRanked</RootNamespace>
-    <!-- <DllPath>$(HOME)/.var/app/com.valvesoftware.Steam/.steam/steam/steamapps/common/STRAFTAT/STRAFTAT_Data/Managed</DllPath> -->
-    <DllPath>C:\Mickael\Steam\steamapps\common\STRAFTAT\STRAFTAT_Data\Managed</DllPath>
+    <DllPath>$(HOME)/.var/app/com.valvesoftware.Steam/.steam/steam/steamapps/common/STRAFTAT/STRAFTAT_Data/Managed</DllPath>
   </PropertyGroup>
+
+  <Target Name="CopierPlugin" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DllPath)/../../BepInEx/plugins" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all" />
     <PackageReference Include="BepInEx.Core" Version="5.*" />
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" />
-    <PackageReference Include="UnityEngine.Modules" Version="5.6.0" IncludeAssets="compile" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.45" IncludeAssets="compile" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,10 +34,6 @@
     </Reference>
     <Reference Include="FishNet.Runtime">
       <HintPath>$(DllPath)/FishNet.Runtime.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(DllPath)/UnityEngine.CoreModule.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Unity.TextMeshPro">
