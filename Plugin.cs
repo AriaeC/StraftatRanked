@@ -98,7 +98,6 @@ public class Plugin : BaseUnityPlugin
         var sid = new CSteamID(lobby.CurrentLobbyID);
 
         SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION);
-        SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_elo", myScore.ToString());
         SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_open", "0");
         Matchmaking.myLobby = sid;
     }
@@ -162,7 +161,7 @@ public class Plugin : BaseUnityPlugin
 
         if (selection.name == "--PLAY MENU--")
         {
-            controller.playMenu.transform.localPosition = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            controller.playMenu.transform.position *= 8;
             // controller.playMenu.SetActive(false);
             rankedMenu.SetActive(true);
         }
@@ -203,6 +202,8 @@ public class Plugin : BaseUnityPlugin
 
     internal static void StartupMatch(SteamLobby instance, MapsManager maps)
     {
+        SteamMatchmaking.SetLobbyData(new CSteamID(instance.CurrentLobbyID), MyPluginInfo.PLUGIN_GUID + "_elo", myScore.ToString());
+
         if (instance.players.Count > 1 && Matchmaking.search != null)
         {
             Matchmaking.runner.StopCoroutine(Matchmaking.search);

@@ -59,7 +59,7 @@ public class Matchmaking
         int delta = (int)Math.Round(kFactor * (1.0 - expectedScore));
 
         Plugin.eloScores[myId] += (ushort)Math.Max(1, delta);
-        Plugin.myScore += (ushort)Math.Max(1, delta);
+        Plugin.myScore = Plugin.eloScores[myId];
     }
 
     internal static void MatchLost(ulong myId, ulong oponentId)
@@ -71,12 +71,12 @@ public class Matchmaking
         int delta = (int)Math.Round(kFactor * (0.0 - expectedScore));
 
         Plugin.eloScores[myId] += (ushort)Math.Min(-1, delta);
-        Plugin.myScore += (ushort)Math.Min(-1, delta);
+        Plugin.myScore = Plugin.eloScores[myId];
     }
 
     private IEnumerator Search(ushort score)
     {
-        yield return new WaitForSeconds(UnityEngine.Random.Range(3f, 4f));
+        yield return new WaitForSecondsRealtime(UnityEngine.Random.Range(3f, 4f));
 
         foundMatch = false;
         int tolerance = 100;
@@ -97,7 +97,7 @@ public class Matchmaking
             while (!recievedLobbyList) yield return null;
 
             tolerance = Math.Min(tolerance + 25, 300);
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSecondsRealtime(1f);
         }
 
         yield break;
@@ -124,9 +124,9 @@ public class Matchmaking
         for (int i = 0; i < result.m_nLobbiesMatching; i++)
         {
             CSteamID lobby = SteamMatchmaking.GetLobbyByIndex(i);
+            Plugin.Logger.LogDebug($"{lobby.m_SteamID}: ver={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID)}, open={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID + "_open")}, elo={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID + "_elo")}");
             if (lobby == myLobby) continue;
             Plugin.Logger.LogInfo($"Found lobby {lobby.m_SteamID}");
-            Plugin.Logger.LogDebug($"{lobby.m_SteamID}: ver={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID)}, open={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID + "_open")}, elo={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID + "_elo")}");
 
             // Si on héberge déjà, seul le lobby à l'ID le plus élevé se déplace.
             // Sans cette règle, deux hôtes pourraient échanger leurs places.
