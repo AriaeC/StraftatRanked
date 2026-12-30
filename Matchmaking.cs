@@ -97,7 +97,7 @@ public class Matchmaking
             while (!recievedLobbyList) yield return null;
 
             tolerance = Math.Min(tolerance + 25, 300);
-            yield return new WaitForSecondsRealtime(1f);
+            yield return new WaitForSecondsRealtime(3f);
         }
 
         yield break;

@@ -202,7 +202,11 @@ public class Plugin : BaseUnityPlugin
 
     internal static void StartupMatch(SteamLobby instance, MapsManager maps)
     {
-        SteamMatchmaking.SetLobbyData(new CSteamID(instance.CurrentLobbyID), MyPluginInfo.PLUGIN_GUID + "_elo", myScore.ToString());
+        var sid = new CSteamID(instance.CurrentLobbyID);
+        if (SteamMatchmaking.GetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_elo") != myScore.ToString())
+        {
+            SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_elo", myScore.ToString());
+        }
 
         if (instance.players.Count > 1 && Matchmaking.search != null)
         {
