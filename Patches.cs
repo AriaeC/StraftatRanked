@@ -1,4 +1,5 @@
 using HarmonyLib;
+using UnityEngine;
 
 namespace StraftatRanked
 {
@@ -34,7 +35,7 @@ namespace StraftatRanked
     [HarmonyPatch(nameof(MenuController.ActivateMenu))]
     class MainMenuPatch
     {
-        static void Postfix(MenuController __instance) => Plugin.SetupMainScreen(__instance);
+        static void Postfix(MenuController __instance, GameObject menu) => Plugin.SetupMainScreen(__instance, menu);
     }
 
     [HarmonyPatch(typeof(ClientInstance))]

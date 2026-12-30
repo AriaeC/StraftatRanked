@@ -26,7 +26,7 @@ public class Matchmaking
     }
     void HostLobby()
     {
-
+        SteamLobby.Instance.SetLobbyType(ELobbyType.k_ELobbyTypeInvisible);
     }
 
     void OnLobbyList(LobbyMatchList_t result, bool ioFailure)
@@ -43,11 +43,14 @@ public class Matchmaking
 
             if (myLobby != CSteamID.Nil)
             {
+                PauseManager.Instance.WriteOfflineLog("Ranked match found");
                 SteamLobby.Instance.JoinLobby(lobby);
                 myLobby = lobby;
             }
         }
 
         Plugin.Logger.LogInfo("No compatible lobby found");
+        PauseManager.Instance.WriteOfflineLog("Hosting lobby for ranked...");
+        HostLobby();
     }
 }
