@@ -2,7 +2,8 @@
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
-using HeathenEngineering.DEMO;
+using HeathenEngineering.SteamworksIntegration;
+using HeathenEngineering.SteamworksIntegration.API;
 
 namespace StraftatRanked;
 
@@ -12,13 +13,12 @@ public class Plugin : BaseUnityPlugin
     internal static new ManualLogSource Logger;
 
     private static readonly Dictionary<ulong, string> patchedNames = new();
-    private static readonly Dictionary<ulong, uint> eloScores = new();
+    private static readonly Dictionary<ulong, short> eloScores = new();
 
     private void Awake()
     {
-        // Plugin startup logic
         Logger = base.Logger;
-        Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
+        Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_NAME} is loaded!");
         new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
     }
 
@@ -42,9 +42,31 @@ public class Plugin : BaseUnityPlugin
         patchedNames.Add(steamId, newName);
     }
 
-    internal static void ReplaceChatPlayername(LobbyChatUILogic chat)
+    internal static void ReplaceChatPlayername(ClientInstance client)
     {
-        Logger.LogDebug("Message sent !");
+        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name : client.PlayerName;
+    }
+
+    internal static void ChangeLobbyName(SteamLobby lobby)
+    {
+        var steamId = lobby.localSteamUser.AccountId.m_AccountID;
+        var elo = eloScores.TryGetValue(steamId, out var e) ? e : 1000;
+        lobby.lobbyName = $"Ranked 1v1 ({elo})";
+        Logger.LogDebug($"New lobby name : {lobby.lobbyName}");
+    }
+
+    internal static void ConfigureLobby(SteamLobby lobby)
+    {
+        lobby.maxPlayers = 2;
+        lobby.UpdatePlayerCountDisplay();
+
+        lobby.SetLobbyType(Steamworks.ELobbyType.k_ELobbyTypePrivate);
+        lobby.UpdateLobbyType();
+
+        lobby.SetAllowMidMatchJoining(false);
+        lobby.SetGamemode(0);
+        lobby.UpdateLobbySettingsData();
+
 
     }
 }

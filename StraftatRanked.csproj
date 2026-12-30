@@ -13,7 +13,8 @@
       https://nuget.samboy.dev/v3/index.json
     </RestoreAdditionalProjectSources>
     <RootNamespace>StraftatRanked</RootNamespace>
-    <DllPath>$(HOME)/.var/app/com.valvesoftware.Steam/.steam/steam/steamapps/common/STRAFTAT/STRAFTAT_Data/Managed</DllPath>
+    <!-- <DllPath>$(HOME)/.var/app/com.valvesoftware.Steam/.steam/steam/steamapps/common/STRAFTAT/STRAFTAT_Data/Managed</DllPath> -->
+    <DllPath>C:\Mickael\Steam\steamapps\common\STRAFTAT\STRAFTAT_Data\Managed</DllPath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -38,6 +39,14 @@
     </Reference>
     <Reference Include="Unity.TextMeshPro">
       <HintPath>$(DllPath)/Unity.TextMeshPro.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="com.rlabrecque.steamworks.net">
+      <HintPath>$(DllPath)/com.rlabrecque.steamworks.net.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Heathen.Steamworks">
+      <HintPath>$(DllPath)/Heathen.Steamworks.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
