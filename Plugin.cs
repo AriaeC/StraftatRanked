@@ -1,13 +1,11 @@
 ﻿using System.Collections.Generic;
-using System.Numerics;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 using Steamworks;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UIElements;
-using UnityEngine.UIElements.UIR;
+using UnityEngine.UI;
 
 namespace StraftatRanked;
 
@@ -18,12 +16,13 @@ public class Plugin : BaseUnityPlugin
     internal static Matchmaking Matchmaking;
 
     private static readonly Dictionary<ulong, string> patchedNames = new();
-    private static readonly Dictionary<ulong, short> eloScores = new();
+    private static readonly Dictionary<ulong, ushort> eloScores = new();
     private static bool firstSetup = false;
-    private static short myScore = 1000;
+    private static ushort myScore;
 
     private static GameObject rankedMenu;
     private static TextMeshProUGUI usernameObject;
+    private static TextMeshProUGUI scoreObject;
 
     private void Awake()
     {
@@ -56,19 +55,22 @@ public class Plugin : BaseUnityPlugin
 
     internal static void ReplaceChatPlayername(ClientInstance client)
     {
-        usernameObject.text = ClientInstance.Instance.PlayerName.Split(" ")[0];
+        usernameObject.text = client.PlayerName.Split(" ")[0];
         usernameObject.gameObject.SetActive(true);
+
+        scoreObject.text = getScoreTextFrom(client.PlayerSteamID);
+        scoreObject.gameObject.SetActive(true);
 
         client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name.Replace("\n", " (") + ")" : client.PlayerName;
     }
 
     internal static void ChangeLobbyName(SteamLobby lobby)
     {
+        Matchmaking.myLobby = new CSteamID(lobby.CurrentLobbyID);
         var steamId = lobby.localSteamUser.AccountId.m_AccountID;
         var elo = eloScores.TryGetValue(steamId, out var e) ? e : 1000;
         lobby.lobbyName = $"Ranked 1v1 ({elo})";
         Logger.LogInfo($"New lobby name \"{lobby.lobbyName}\"");
-
     }
 
     internal static void ConfigureLobby(SteamLobby lobby)
@@ -105,22 +107,44 @@ public class Plugin : BaseUnityPlugin
 
             var menu = Instantiate(new GameObject(), controller.transform);
             menu.name = "--RANKED MENU--";
+            menu.transform.SetSiblingIndex(menu.transform.GetSiblingIndex() - 1);
             selection.SetActive(false);
             rankedMenu = menu;
 
             var player = Instantiate(controller.hatsMenu.GetComponentsInChildren<CanvasRenderer>()[1], menu.transform);
             var playerText = Instantiate(controller.hatsMenu.GetComponentInChildren<CanvasRenderer>(), menu.transform);
+            var scoreText = Instantiate(controller.hatsMenu.GetComponentInChildren<CanvasRenderer>(), menu.transform);
+
+            var OkButton = controller.hatsMenu.transform.Find("OKButton").gameObject;
+            var rankedButton = Instantiate(OkButton, menu.transform);
+
+            rankedButton.GetComponentInChildren<RectTransform>().sizeDelta = new Vector2(180f, 60f);
+            TextMeshProUGUI rbt = (TextMeshProUGUI)rankedButton.GetComponentInChildren<Button>().targetGraphic;
+            rbt.text = "1v1 Ranked";
+            rbt.fontSize = 44f;
+
+            var cancelButton = Instantiate(rankedButton, menu.transform);
+            TextMeshProUGUI cbt = (TextMeshProUGUI)cancelButton.GetComponentInChildren<Button>().targetGraphic;
+            cbt.text = "Leave";
+            cbt.color = Color.red;
+            cbt.fontSize = 36f;
+
+            rankedButton.GetComponentInChildren<Button>().onClick = new Button.ButtonClickedEvent();
 
             var textComponent = playerText.GetComponentInChildren<TextMeshProUGUI>();
-
             usernameObject = textComponent;
-            textComponent.text = "";
-            textComponent.gameObject.SetActive(false);
-            textComponent.alignment = TextAlignmentOptions.Center;
+            setupText(textComponent);
 
-            playerText.transform.position = new UnityEngine.Vector3(450f, 150f, 0f);
-            player.transform.position = new UnityEngine.Vector3(450f, 500f, 0f);
+            var scoreComponent = scoreText.GetComponentInChildren<TextMeshProUGUI>();
+            scoreObject = scoreComponent;
+            setupText(scoreComponent);
+            scoreComponent.alignment = TextAlignmentOptions.Left;
 
+            playerText.transform.localPosition = new Vector3(-600f, -400f, 0f);
+            scoreText.transform.localPosition = new Vector3(-100f, 200f, 0f);
+            player.transform.localPosition = new Vector3(-600f, 0f, 0f);
+            rankedButton.transform.localPosition = new Vector3(400f, 0f, 0f);
+            cancelButton.transform.localPosition = new Vector3(0f, -400f, 0f);
 
             SteamLobby.Instance.Create();
         }
@@ -134,5 +158,33 @@ public class Plugin : BaseUnityPlugin
         {
             rankedMenu.SetActive(false);
         }
+    }
+
+    private static void setupText(TextMeshProUGUI textMesh)
+    {
+        textMesh.text = "";
+        textMesh.gameObject.SetActive(false);
+        textMesh.alignment = TextAlignmentOptions.Center;
+    }
+
+    private static string getScoreTextFrom(ulong id)
+    {
+        var elo = eloScores[id];
+
+        string rank = elo switch
+        {
+            < 450 => "<#C73>I",    // Bronze
+            < 750 => "<#C73>II",   // Bronze
+            < 1000 => "<#C73>III",  // Bronze
+            < 1100 => "<#CCC>IV",   // Argent
+            < 1250 => "<#CCC>V",    // Argent
+            < 1450 => "<#CCC>VI",   // Argent
+            < 1700 => "<#FD0>VII",  // Or
+            < 2050 => "<#FD0>VIII", // Or
+            < 2500 => "<#CFF>IX",   // Diamant
+            _ => "<#FFF>X"     // Platine
+        };
+
+        return $"Elo: {elo}\nRank: {rank}";
     }
 }
