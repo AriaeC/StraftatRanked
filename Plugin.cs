@@ -23,11 +23,13 @@ public class Plugin : BaseUnityPlugin
     private static GameObject rankedMenu;
     private static TextMeshProUGUI usernameObject;
     private static TextMeshProUGUI scoreObject;
+    internal static GameObject cancelButton;
 
     private void Awake()
     {
         Logger = base.Logger;
-        Matchmaking = new Matchmaking();
+        Matchmaking = new Matchmaking(this);
+
         Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_NAME} is loaded!");
         new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
     }
@@ -61,12 +63,11 @@ public class Plugin : BaseUnityPlugin
         scoreObject.text = getScoreTextFrom(client.PlayerSteamID);
         scoreObject.gameObject.SetActive(true);
 
-        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name.Replace("\n", " (") + ")" : client.PlayerName;
+        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name.Replace("\n", $" {GetRankFromElo(myScore)} (") + ")" : client.PlayerName;
     }
 
     internal static void ChangeLobbyName(SteamLobby lobby)
     {
-        Matchmaking.myLobby = new CSteamID(lobby.CurrentLobbyID);
         var steamId = lobby.localSteamUser.AccountId.m_AccountID;
         var elo = eloScores.TryGetValue(steamId, out var e) ? e : 1000;
         lobby.lobbyName = $"Ranked 1v1 ({elo})";
@@ -87,11 +88,11 @@ public class Plugin : BaseUnityPlugin
         lobby.UpdateLobbySettingsData();
 
         var sid = new CSteamID(lobby.CurrentLobbyID);
-        Matchmaking.myLobby = sid;
 
         SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION);
         SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_elo", myScore.ToString());
         SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_open", "0");
+        Matchmaking.myLobby = sid;
     }
 
     internal static void SetupMainScreen(MenuController controller, GameObject selection)
@@ -124,12 +125,14 @@ public class Plugin : BaseUnityPlugin
             rbt.fontSize = 44f;
 
             var cancelButton = Instantiate(rankedButton, menu.transform);
+            Plugin.cancelButton = cancelButton;
             TextMeshProUGUI cbt = (TextMeshProUGUI)cancelButton.GetComponentInChildren<Button>().targetGraphic;
             cbt.text = "Leave";
             cbt.color = Color.red;
             cbt.fontSize = 36f;
 
-            rankedButton.GetComponentInChildren<Button>().onClick = new Button.ButtonClickedEvent();
+            rankedButton.GetComponentInChildren<Button>().onClick.AddListener(() => Matchmaking.StartSearch(myScore));
+            cancelButton.GetComponentInChildren<Button>().onClick.AddListener(() => Matchmaking.StopSearch());
 
             var textComponent = playerText.GetComponentInChildren<TextMeshProUGUI>();
             usernameObject = textComponent;
@@ -145,6 +148,8 @@ public class Plugin : BaseUnityPlugin
             player.transform.localPosition = new Vector3(-600f, 0f, 0f);
             rankedButton.transform.localPosition = new Vector3(400f, 0f, 0f);
             cancelButton.transform.localPosition = new Vector3(0f, -400f, 0f);
+
+            Plugin.cancelButton.SetActive(false);
 
             SteamLobby.Instance.Create();
         }
@@ -171,20 +176,22 @@ public class Plugin : BaseUnityPlugin
     {
         var elo = eloScores[id];
 
-        string rank = elo switch
-        {
-            < 450 => "<#C73>I",    // Bronze
-            < 750 => "<#C73>II",   // Bronze
-            < 1000 => "<#C73>III",  // Bronze
-            < 1100 => "<#CCC>IV",   // Argent
-            < 1250 => "<#CCC>V",    // Argent
-            < 1450 => "<#CCC>VI",   // Argent
-            < 1700 => "<#FD0>VII",  // Or
-            < 2050 => "<#FD0>VIII", // Or
-            < 2500 => "<#CFF>IX",   // Diamant
-            _ => "<#FFF>X"     // Platine
-        };
-
-        return $"Elo: {elo}\nRank: {rank}";
+        return $"Elo: {elo}\nRank: {GetRankFromElo(elo)}";
     }
+
+    private static string GetRankFromElo(ushort elo) => elo switch
+    {
+        < 450 => "<#C73>I",
+        < 750 => "<#C73>II",
+        < 1000 => "<#C73>III",
+        < 1100 => "<#CCC>IV",
+        < 1250 => "<#CCC>V",
+        < 1450 => "<#CCC>VI",
+        < 1700 => "<#FD0>VII",
+        < 2050 => "<#FD0>VIII",
+        < 2500 => "<#CFF>IX",
+        _ => "<#FFF>X"
+    };
+
+
 }
