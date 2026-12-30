@@ -10,14 +10,17 @@ namespace StraftatRanked;
 public class Plugin : BaseUnityPlugin
 {
     internal static new ManualLogSource Logger;
+    internal static Matchmaking Matchmaking;
 
     private static readonly Dictionary<ulong, string> patchedNames = new();
     private static readonly Dictionary<ulong, short> eloScores = new();
     private static bool firstmessage = false;
+    private static short myScore = 1000;
 
     private void Awake()
     {
         Logger = base.Logger;
+        Matchmaking = new Matchmaking();
         Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_NAME} is loaded!");
         new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();
     }
@@ -35,9 +38,10 @@ public class Plugin : BaseUnityPlugin
         if (!eloScores.ContainsKey(steamId))
         {
             eloScores.Add(steamId, 1000);
+            myScore = 1000;
         }
 
-        string newName = $"{item.PlayerName} ({eloScores[steamId]})";
+        string newName = $"{item.PlayerName}\n{eloScores[steamId]}";
         Logger.LogInfo($"Replaced {item.PlayerName} with \"{newName}\"");
         patchedNames.Add(steamId, newName);
     }
@@ -62,12 +66,18 @@ public class Plugin : BaseUnityPlugin
         lobby.maxPlayers = 2;
         lobby.UpdatePlayerCountDisplay();
 
-        lobby.SetLobbyType(ELobbyType.k_ELobbyTypePrivate);
+        lobby.SetLobbyType(ELobbyType.k_ELobbyTypeInvisible);
         lobby.UpdateLobbyType();
 
         lobby.SetAllowMidMatchJoining(false);
         lobby.SetGamemode(0);
         lobby.UpdateLobbySettingsData();
+
+        var sid = new CSteamID(lobby.CurrentLobbyID);
+        Matchmaking.myLobby = sid;
+
+        SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION);
+        SteamMatchmaking.SetLobbyData(sid, "elo", myScore.ToString());
     }
 
     internal static void SetupMainScreen(MenuController controller)
