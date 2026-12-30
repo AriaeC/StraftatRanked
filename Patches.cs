@@ -36,4 +36,21 @@ namespace StraftatRanked
     {
         static void Postfix(MenuController __instance) => Plugin.SetupMainScreen(__instance);
     }
+
+    [HarmonyPatch(typeof(ClientInstance))]
+    [HarmonyPatch(nameof(ClientInstance.ChangeReady))]
+    class ReadyPlayerPatch
+    {
+        static void Postfix(ClientInstance __instance)
+        {
+            if (!__instance.Ready)
+            {
+                Plugin.Matchmaking.StartSearch(1000);
+            }
+            else
+            {
+                Plugin.Matchmaking.StopSearch();
+            }
+        }
+    }
 }
