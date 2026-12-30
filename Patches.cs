@@ -25,8 +25,8 @@ namespace StraftatRanked
     }
 
     [HarmonyPatch(typeof(SteamLobby))]
-    [HarmonyPatch("Update")]
-    class JoinLobbyPatch
+    [HarmonyPatch("OnLobbyCreated")]
+    class LobbyCreatedPatch
     {
         static void Postfix(SteamLobby __instance) => Plugin.ConfigureLobby(__instance);
     }
