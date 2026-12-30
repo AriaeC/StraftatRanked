@@ -1,4 +1,5 @@
 using HarmonyLib;
+using TMPro;
 using UnityEngine;
 
 namespace StraftatRanked
@@ -31,6 +32,13 @@ namespace StraftatRanked
         static void Postfix(SteamLobby __instance) => Plugin.ConfigureLobby(__instance);
     }
 
+    [HarmonyPatch(typeof(SteamLobby))]
+    [HarmonyPatch("Update")]
+    class LobbyFetchPatch
+    {
+        static void Postfix(SteamLobby __instance, MapsManager ___mapsManager) => Plugin.StartupMatch(__instance, ___mapsManager);
+    }
+
     [HarmonyPatch(typeof(MenuController))]
     [HarmonyPatch(nameof(MenuController.ActivateMenu))]
     class MainMenuPatch
@@ -38,20 +46,27 @@ namespace StraftatRanked
         static void Postfix(MenuController __instance, GameObject menu) => Plugin.SetupMainScreen(__instance, menu);
     }
 
-    [HarmonyPatch(typeof(ClientInstance))]
-    [HarmonyPatch(nameof(ClientInstance.ChangeReady))]
-    class ReadyPlayerPatch
+    [HarmonyPatch(typeof(VictoryMenu))]
+    [HarmonyPatch("Start")]
+    class MatchWinPatch
     {
-        static void Postfix(ClientInstance __instance)
+        static void Prefix(VictoryMenu __instance) => Plugin.SendResults(__instance);
+    }
+
+    [HarmonyPatch(typeof(VictoryMenu))]
+    [HarmonyPatch(nameof(VictoryMenu.OnInteract))]
+    class MatchButtonsPatch
+    {
+        static bool Prefix(VictoryMenu __instance)
         {
-            if (!__instance.Ready)
-            {
-                Plugin.Matchmaking.StartSearch(1000);
-            }
-            else
-            {
-                Plugin.Matchmaking.StopSearch();
-            }
+            return false;
         }
+    }
+
+    [HarmonyPatch(typeof(SceneMotor))]
+    [HarmonyPatch("Update")]
+    class AkwardParametersPatch
+    {
+        static void Prefix(SceneMotor __instance) => Plugin.ForceParameters(__instance);
     }
 }

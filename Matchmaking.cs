@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using Steamworks;
 using UnityEngine;
@@ -6,15 +7,18 @@ namespace StraftatRanked;
 
 public class Matchmaking
 {
-    readonly MonoBehaviour runner;
+    internal readonly MonoBehaviour runner;
 
     public Matchmaking(MonoBehaviour runner) => this.runner = runner;
 
     public CSteamID myLobby = CSteamID.Nil;
 
     private CallResult<LobbyMatchList_t> lobbyList;
-    private Coroutine search;
-    private bool recievedLobbyList, foundMatch, hosting;
+    internal Coroutine search;
+    internal bool foundMatch, matchEnded;
+    private bool recievedLobbyList, hosting;
+
+    private const byte kFactor = 32;
 
     public void StartSearch(ushort score)
     {
@@ -28,31 +32,6 @@ public class Matchmaking
             search = runner.StartCoroutine(Search(score));
             Plugin.cancelButton.SetActive(true);
         }
-    }
-
-    private IEnumerator Search(ushort score)
-    {
-        foundMatch = false;
-
-        while (!foundMatch)
-        {
-
-            // int tolerance = 100;
-            SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION, ELobbyComparison.k_ELobbyComparisonEqual);
-            SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID + "_open", "1", ELobbyComparison.k_ELobbyComparisonEqual);
-            SteamMatchmaking.AddRequestLobbyListNearValueFilter(MyPluginInfo.PLUGIN_GUID + "_elo", score);
-
-            SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
-
-            recievedLobbyList = false;
-            lobbyList.Set(SteamMatchmaking.RequestLobbyList());
-            Plugin.Logger.LogDebug("Listing lobbies...");
-            while (!recievedLobbyList) yield return null;
-
-            yield return new WaitForSeconds(2f);
-        }
-
-        yield break;
     }
     public void StopSearch()
     {
@@ -70,7 +49,57 @@ public class Matchmaking
         Plugin.Logger.LogInfo("Stopped lobby research");
         PauseManager.Instance.WriteOfflineLog("Stopped Matchmaking research");
     }
-    void TryHostLobby()
+
+    internal static void MatchWin(ulong myId, ulong oponentId)
+    {
+        var playerElo = Plugin.eloScores[myId];
+        var opponentElo = Plugin.eloScores[oponentId];
+
+        double expectedScore = 1.0 / (1.0 + Math.Pow(10.0, (opponentElo - playerElo) / 400.0));
+        int delta = (int)Math.Round(kFactor * (1.0 - expectedScore));
+
+        Plugin.eloScores[myId] += (ushort)Math.Max(1, delta);
+        Plugin.myScore += (ushort)Math.Max(1, delta);
+    }
+
+    internal static void MatchLost(ulong myId, ulong oponentId)
+    {
+        var playerElo = Plugin.eloScores[myId];
+        var opponentElo = Plugin.eloScores[oponentId];
+
+        double expectedScore = 1.0 / (1.0 + Math.Pow(10.0, (opponentElo - playerElo) / 400.0));
+        int delta = (int)Math.Round(kFactor * (0.0 - expectedScore));
+
+        Plugin.eloScores[myId] += (ushort)Math.Min(-1, delta);
+        Plugin.myScore += (ushort)Math.Min(-1, delta);
+    }
+
+    private IEnumerator Search(ushort score)
+    {
+        foundMatch = false;
+
+        while (!foundMatch)
+        {
+            // int tolerance = 100;
+
+            SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION, ELobbyComparison.k_ELobbyComparisonEqual);
+            SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID + "_open", "1", ELobbyComparison.k_ELobbyComparisonEqual);
+            SteamMatchmaking.AddRequestLobbyListNearValueFilter(MyPluginInfo.PLUGIN_GUID + "_elo", score);
+
+            SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
+
+            recievedLobbyList = false;
+            lobbyList.Set(SteamMatchmaking.RequestLobbyList());
+            Plugin.Logger.LogDebug("Listing lobbies...");
+            while (!recievedLobbyList) yield return null;
+
+            yield return new WaitForSeconds(2f);
+        }
+
+        yield break;
+    }
+
+    private void TryHostLobby()
     {
         if (!hosting)
         {
@@ -86,13 +115,14 @@ public class Matchmaking
         }
     }
 
-    void OnLobbyList(LobbyMatchList_t result, bool ioFailure)
+    private void OnLobbyList(LobbyMatchList_t result, bool ioFailure)
     {
         for (int i = 0; i < result.m_nLobbiesMatching; i++)
         {
             CSteamID lobby = SteamMatchmaking.GetLobbyByIndex(i);
             if (lobby == myLobby) continue;
             Plugin.Logger.LogInfo($"Found lobby {lobby.m_SteamID}");
+            Plugin.Logger.LogDebug($"{lobby.m_SteamID}: ver={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID)}, open={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID + "_open")}, elo={SteamMatchmaking.GetLobbyData(lobby, MyPluginInfo.PLUGIN_GUID + "_elo")}");
 
             // Si on héberge déjà, seul le lobby à l'ID le plus élevé se déplace.
             // Sans cette règle, deux hôtes pourraient échanger leurs places.
@@ -102,6 +132,7 @@ public class Matchmaking
             {
                 PauseManager.Instance.WriteOfflineLog("Ranked match found");
                 SteamLobby.Instance.JoinLobby(lobby);
+                Plugin.cancelButton.SetActive(false);
                 myLobby = lobby;
                 foundMatch = true;
             }
