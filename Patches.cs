@@ -1,7 +1,5 @@
-using System.Collections.Generic;
 using HarmonyLib;
-using HeathenEngineering.DEMO;
-using TMPro;
+using HeathenEngineering.SteamworksIntegration;
 
 namespace StraftatRanked
 {
@@ -12,10 +10,24 @@ namespace StraftatRanked
         static void Postfix(PlayerListItem __instance) => Plugin.ReplaceLobbyPlayerName(__instance);
     }
 
-    [HarmonyPatch(typeof(LobbyChatUILogic))]
-    [HarmonyPatch("HandleChatMessage")]
+    [HarmonyPatch(typeof(ClientInstance))]
+    [HarmonyPatch("Update")]
     class SendMessagePatch
     {
-        static void Prefix(LobbyChatUILogic __instance) => Plugin.ReplaceChatPlayername(__instance);
+        static void Prefix(ClientInstance __instance) => Plugin.ReplaceChatPlayername(__instance);
+    }
+
+    [HarmonyPatch(typeof(SteamLobby))]
+    [HarmonyPatch(nameof(SteamLobby.Create))]
+    class CreateLobbyPatch
+    {
+        static void Prefix(SteamLobby __instance) => Plugin.ChangeLobbyName(__instance);
+    }
+
+    [HarmonyPatch(typeof(SteamLobby))]
+    [HarmonyPatch("Update")]
+    class JoinLobbyPatch
+    {
+        static void Postfix(SteamLobby __instance) => Plugin.ConfigureLobby(__instance);
     }
 }
