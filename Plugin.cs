@@ -1,12 +1,9 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
-using HeathenEngineering.SteamworksIntegration;
 using Steamworks;
 using TMPro;
 using UnityEngine;
@@ -17,7 +14,8 @@ namespace StraftatRanked;
 [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
 public class Plugin : BaseUnityPlugin
 {
-    private const byte ROUNDS = 2;
+    private const byte ROUNDS = 6;
+    private const ushort BASE_ELO = 750;
     internal static new ManualLogSource Logger;
     internal static Matchmaking Matchmaking;
 
@@ -52,8 +50,8 @@ public class Plugin : BaseUnityPlugin
 
         if (!eloScores.ContainsKey(steamId))
         {
-            eloScores.Add(steamId, 1000);
-            myScore = 1000;
+            eloScores.Add(steamId, BASE_ELO);
+            myScore = BASE_ELO;
         }
 
         string newName = $"{item.PlayerName} {GetRankFromElo(eloScores[steamId])}";
@@ -79,7 +77,7 @@ public class Plugin : BaseUnityPlugin
     internal static void ChangeLobbyName(SteamLobby lobby)
     {
         var steamId = lobby.localSteamUser.AccountId.m_AccountID;
-        var elo = eloScores.TryGetValue(steamId, out var e) ? e : 1000;
+        var elo = eloScores.TryGetValue(steamId, out var e) ? e : BASE_ELO;
         lobby.lobbyName = $"Ranked 1v1 ({elo})";
         Logger.LogInfo($"New lobby name \"{lobby.lobbyName}\"");
     }
@@ -243,15 +241,19 @@ public class Plugin : BaseUnityPlugin
                 var points = ScoreManager.Instance.GetPoints(team);
 
                 Logger.LogInfo($"Player \"{client.PlayerName}\" => {points}pts");
+
+                // Skips own id to get 2 different Steam ids
                 if (patchedNames.Keys.First() == client.PlayerSteamID) continue;
 
                 if (points == ROUNDS)
                 {
+                    Matchmaking.MatchWin(client.PlayerSteamID, patchedNames.Keys.First());
                     Matchmaking.MatchLost(patchedNames.Keys.First(), client.PlayerSteamID);
                 }
                 else
                 {
                     Matchmaking.MatchWin(patchedNames.Keys.First(), client.PlayerSteamID);
+                    Matchmaking.MatchLost(client.PlayerSteamID, patchedNames.Keys.First());
                 }
             }
 

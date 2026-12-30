@@ -76,14 +76,17 @@ public class Matchmaking
 
     private IEnumerator Search(ushort score)
     {
+        yield return new WaitForSeconds(UnityEngine.Random.Range(3f, 4f));
+
         foundMatch = false;
+        int tolerance = 100;
 
         while (!foundMatch)
         {
-            // int tolerance = 100;
-
             SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION, ELobbyComparison.k_ELobbyComparisonEqual);
             SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID + "_open", "1", ELobbyComparison.k_ELobbyComparisonEqual);
+            SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID + "_elo", (Plugin.myScore - tolerance).ToString(), ELobbyComparison.k_ELobbyComparisonEqualToOrGreaterThan);
+            SteamMatchmaking.AddRequestLobbyListStringFilter(MyPluginInfo.PLUGIN_GUID + "_elo", (Plugin.myScore + tolerance).ToString(), ELobbyComparison.k_ELobbyComparisonEqualToOrLessThan);
             SteamMatchmaking.AddRequestLobbyListNearValueFilter(MyPluginInfo.PLUGIN_GUID + "_elo", score);
 
             SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterWorldwide);
@@ -93,7 +96,8 @@ public class Matchmaking
             Plugin.Logger.LogDebug("Listing lobbies...");
             while (!recievedLobbyList) yield return null;
 
-            yield return new WaitForSeconds(2f);
+            tolerance = Math.Min(tolerance + 25, 300);
+            yield return new WaitForSeconds(1f);
         }
 
         yield break;
