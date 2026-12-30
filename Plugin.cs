@@ -1,8 +1,13 @@
 ﻿using System.Collections.Generic;
+using System.Numerics;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
 using Steamworks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UIElements;
+using UnityEngine.UIElements.UIR;
 
 namespace StraftatRanked;
 
@@ -14,8 +19,11 @@ public class Plugin : BaseUnityPlugin
 
     private static readonly Dictionary<ulong, string> patchedNames = new();
     private static readonly Dictionary<ulong, short> eloScores = new();
-    private static bool firstmessage = false;
+    private static bool firstSetup = false;
     private static short myScore = 1000;
+
+    private static GameObject rankedMenu;
+    private static TextMeshProUGUI usernameObject;
 
     private void Awake()
     {
@@ -48,7 +56,10 @@ public class Plugin : BaseUnityPlugin
 
     internal static void ReplaceChatPlayername(ClientInstance client)
     {
-        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name : client.PlayerName;
+        usernameObject.text = ClientInstance.Instance.PlayerName.Split(" ")[0];
+        usernameObject.gameObject.SetActive(true);
+
+        client.PlayerName = patchedNames.TryGetValue(client.PlayerSteamID, out var name) ? name.Replace("\n", " (") + ")" : client.PlayerName;
     }
 
     internal static void ChangeLobbyName(SteamLobby lobby)
@@ -66,7 +77,7 @@ public class Plugin : BaseUnityPlugin
         lobby.maxPlayers = 2;
         lobby.UpdatePlayerCountDisplay();
 
-        lobby.SetLobbyType(ELobbyType.k_ELobbyTypeInvisible);
+        lobby.SetLobbyType(ELobbyType.k_ELobbyTypePrivate);
         lobby.UpdateLobbyType();
 
         lobby.SetAllowMidMatchJoining(false);
@@ -77,23 +88,51 @@ public class Plugin : BaseUnityPlugin
         Matchmaking.myLobby = sid;
 
         SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_VERSION);
-        SteamMatchmaking.SetLobbyData(sid, "elo", myScore.ToString());
+        SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_elo", myScore.ToString());
+        SteamMatchmaking.SetLobbyData(sid, MyPluginInfo.PLUGIN_GUID + "_open", "0");
     }
 
-    internal static void SetupMainScreen(MenuController controller)
+    internal static void SetupMainScreen(MenuController controller, GameObject selection)
     {
 
-        if (!SteamLobby.Instance.inSteamLobby)
+        if (!firstSetup)
         {
-            SteamLobby.Instance.Create();
-        }
-
-        if (!firstmessage)
-        {
+            firstSetup = true;
             PauseManager.Instance.WriteOfflineLog("Ranked STRAFTAT by AriaeC");
             PauseManager.Instance.WriteOfflineLog("Remember the mod is still in developpement");
             PauseManager.Instance.WriteOfflineLog("You may still find bugs");
-            firstmessage = true;
+
+
+            var menu = Instantiate(new GameObject(), controller.transform);
+            menu.name = "--RANKED MENU--";
+            selection.SetActive(false);
+            rankedMenu = menu;
+
+            var player = Instantiate(controller.hatsMenu.GetComponentsInChildren<CanvasRenderer>()[1], menu.transform);
+            var playerText = Instantiate(controller.hatsMenu.GetComponentInChildren<CanvasRenderer>(), menu.transform);
+
+            var textComponent = playerText.GetComponentInChildren<TextMeshProUGUI>();
+
+            usernameObject = textComponent;
+            textComponent.text = "";
+            textComponent.gameObject.SetActive(false);
+            textComponent.alignment = TextAlignmentOptions.Center;
+
+            playerText.transform.position = new UnityEngine.Vector3(450f, 150f, 0f);
+            player.transform.position = new UnityEngine.Vector3(450f, 500f, 0f);
+
+
+            SteamLobby.Instance.Create();
+        }
+
+        if (selection.name == "--PLAY MENU--")
+        {
+            controller.playMenu.SetActive(false);
+            rankedMenu.SetActive(true);
+        }
+        else
+        {
+            rankedMenu.SetActive(false);
         }
     }
 }
